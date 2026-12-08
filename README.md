@@ -72,16 +72,6 @@ requested variables and grid cells.
 - A bbox crossing the antimeridian (west > east) is rejected.
 - The reported size is uncompressed float32, so an upper bound.
 
-## Status
-
-- [x] search for a single day
-- [x] build field / region subset URLs
-- [ ] download (full granule via `earthaccess.download`, subset via the OPeNDAP URL)
-
-The subset URLs have not been fetched yet: OPeNDAP requires a login, and no
-credentials are set up on this machine. Confirming they return what is expected
-is the first job of the download step.
-
 ## Credentials (needed for download)
 
 1. Create an [Earthdata Login](https://urs.earthdata.nasa.gov/) account.
