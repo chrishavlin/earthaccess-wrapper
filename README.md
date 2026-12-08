@@ -1,7 +1,7 @@
-# earthaccess-scaffold
+# earthaccess-wrapper
 
-Scratch repo for fetching MERRA-2 3D data with NASA's
-[earthaccess](https://earthaccess.readthedocs.io/en/stable/user/).
+Some basic wrapping of NASA's
+[earthaccess](https://earthaccess.readthedocs.io/en/stable/user/) for repetive tasks I find myself doing.
 
 Currently covers one collection:
 
