@@ -29,10 +29,11 @@ to activate `.venv` directly or point an editor at it.
 ## Search
 
 ```bash
-uv run search.py 2020-01-01
+uv run search.py 2020-01-01               # a single day
+uv run search.py 2020-01-01 2020-01-07    # an inclusive date range
 ```
 
-It prints the granule for that day with its HTTPS, S3 and OPeNDAP links.
+It prints the granule for each day with its HTTPS, S3 and OPeNDAP links.
 Searching CMR needs no Earthdata login.
 
 ### Options
@@ -71,6 +72,52 @@ requested variables and grid cells.
 - All 8 time steps and all 42 levels are kept.
 - A bbox crossing the antimeridian (west > east) is rejected.
 - The reported size is uncompressed float32, so an upper bound.
+
+## Download
+
+`download.py` fetches the granules listed in a manifest, which is the output of
+`search.py --json`. It needs an Earthdata login (see [Credentials](#credentials-needed-for-download)).
+
+```bash
+uv run search.py 2020-01-01 2020-01-07 --fields T,PS --bbox -125 30 -100 50 --json > jan.json
+uv run download.py jan.json --dry-run     # show what would be fetched
+uv run download.py jan.json -o data/
+uv run search.py 2020-01-01 --fields T --json | uv run download.py - -o data/
+```
+
+If the search used `--fields` / `--bbox`, the subsets are downloaded; otherwise
+the full granule files are. Files are fetched one at a time.
+
+| Option | Meaning |
+| --- | --- |
+| `-o DIR` | output directory, default `data/`; files are written flat into it |
+| `--full` | download the full granule files even if the manifest describes a subset |
+| `--overwrite` | re-download files that already exist |
+| `--dry-run` | list the target files and estimated total size, then exit |
+| `--retries N` | extra attempts per granule after a failure, default 3 |
+
+### Output files
+
+- Full granules keep their name: `MERRA2_400.inst3_3d_asm_Np.20200101.nc4`.
+- Subsets get a suffix with a hash of the subset request:
+  `MERRA2_400.inst3_3d_asm_Np.20200101.sub-93ebed5a.nc4`. The same fields and
+  bbox always give the same hash, and different subsets never overwrite each
+  other.
+- A copy of the manifest is written next to the subsets as
+  `manifest.sub-93ebed5a.json`, so the hash can be traced back to its fields
+  and bbox. It is the manifest of the latest run that used that subset.
+
+### Resuming and failures
+
+- A file is written as `<name>.part` and renamed once complete, so a file
+  without `.part` is always whole. Existing files are skipped, so re-running the
+  same command fetches only what is missing.
+- Each download is checked to be a NetCDF-4 (HDF5) file and, where the server
+  reports a length, to be complete.
+- Server errors and dropped connections are retried with a growing delay; a
+  rejected request (e.g. a bad constraint) is not. A granule that still fails
+  is reported and the run moves on, ending with a non-zero exit status.
+- A rejected login stops the run at once.
 
 ## Credentials (needed for download)
 

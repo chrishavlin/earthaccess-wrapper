@@ -1,4 +1,4 @@
-"""Search NASA CMR for one day of MERRA-2 inst3_3d_asm_Np (M2I3NPASM).
+"""Search NASA CMR for a day or date range of MERRA-2 inst3_3d_asm_Np (M2I3NPASM).
 
 Searching needs no Earthdata login. With --fields and/or --bbox the script
 also builds the OPeNDAP subset URL that a download step can fetch.
@@ -20,6 +20,7 @@ import requests
 SHORT_NAME = "M2I3NPASM"
 VERSION = "5.12.4"
 PROJECT = "MERRA-2"
+MANIFEST_SCHEMA = 1
 CMR_VARIABLES_URL = "https://cmr.earthdata.nasa.gov/search/variables.umm_json"
 
 # MERRA-2 grid: cell-centred, lon = LON0 + i * DLON, lat = LAT0 + j * DLAT
@@ -57,6 +58,12 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("date", nargs="?", type=dt.date.fromisoformat, help="day to search, YYYY-MM-DD")
     parser.add_argument(
+        "end_date",
+        nargs="?",
+        type=dt.date.fromisoformat,
+        help="last day of an inclusive date range, YYYY-MM-DD; omit to search a single day",
+    )
+    parser.add_argument(
         "--fields",
         type=lambda s: [f.strip() for f in s.split(",") if f.strip()],
         default=[],
@@ -82,6 +89,8 @@ def parse_args() -> argparse.Namespace:
     args = parser.parse_args()
     if args.date is None and args.list_collections is None and not args.list_fields:
         parser.error("a date is required unless --list-collections or --list-fields is given")
+    if args.date and args.end_date and args.end_date < args.date:
+        parser.error(f"end date {args.end_date} is before start date {args.date}")
     return args
 
 
@@ -253,18 +262,29 @@ def main() -> None:
 
     constraint, subset = build_subset(variables, args.fields, args.bbox) if wants_subset else (None, None)
 
-    day = args.date.isoformat()
+    start = args.date.isoformat()
+    end = (args.end_date or args.date).isoformat()
     results = earthaccess.search_data(
         short_name=SHORT_NAME,
         version=VERSION,
-        temporal=(f"{day}T00:00:00", f"{day}T23:59:59"),
+        temporal=(f"{start}T00:00:00", f"{end}T23:59:59"),
     )
     if not results:
-        sys.exit(f"no {SHORT_NAME} granules found for {day}")
-    granules = [describe_granule(g, constraint) for g in results]
+        span = start if start == end else f"{start} to {end}"
+        sys.exit(f"no {SHORT_NAME} granules found for {span}")
+    granules = sorted((describe_granule(g, constraint) for g in results), key=lambda g: g["start"])
 
     if args.json:
-        print(json.dumps({"date": day, "granules": granules, "subset": subset}, indent=2))
+        payload = {
+            "schema": MANIFEST_SCHEMA,
+            "short_name": SHORT_NAME,
+            "version": VERSION,
+            "start_date": start,
+            "end_date": end,
+            "granules": granules,
+            "subset": subset,
+        }
+        print(json.dumps(payload, indent=2))
     else:
         print_report(granules, subset)
 
