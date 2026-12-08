@@ -1,0 +1,16 @@
+[project]
+name = "earthaccess-scaffold"
+version = "0.1.0"
+requires-python = ">=3.12"
+license = "BSD-3-Clause"
+license-files = ["LICENSE"]
+dependencies = [
+    "earthaccess>=1.0",
+    "requests>=2.34.2",
+]
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B"]
